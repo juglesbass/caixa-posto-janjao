@@ -157,81 +157,41 @@
       window.visualViewport.addEventListener('scroll', corrigirDeslocamento);
     }
 
-    // Garante que o teclado virtual abra já no primeiro toque em campos no PWA
-    // (especialmente no Safari / WebKit do iOS).
-    //
-    // No Flutter Web (CanvasKit), o tap em um TextField é tratado em `pointerup`,
-    // criando e focando o `<input class="flt-text-editing">` oculto. No iOS
-    // Safari, `.focus()` disparado em `pointerup` (ou numa microtask) marca o
-    // campo como focado na tela (borda azul), mas frequentemente não sobe o
-    // teclado até um segundo toque — apenas `.focus()` síncrono em `touchend`
-    // ou `click` é aceito pelo WebKit como gesto direto do usuário.
-    (function configurarTecladoPrimeiroToquePWA() {
-      var ehIOS = /iP(ad|hone|od)/.test(navigator.userAgent) ||
-        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-
-      var inputAntesDoToque = null;
-      var toqueCampoTs = 0;
-
-      window.__sinalizarToqueCampo = function () {
-        toqueCampoTs = Date.now();
-      };
-
-      function obterInputFlutter() {
-        return document.querySelector(
+    // Conclui a passagem de foco do <input> ponte (que recebeu o toque nativo e
+    // abriu o teclado virtual no iOS Safari) para o <input class="flt-text-editing">
+    // do Flutter, já posicionado nas coordenadas reais do campo (nunca em
+    // -9999px) e ainda dentro do evento `click` síncrono.
+    window.__concluirTrocaTecladoWeb = function (bridgeInput) {
+      try {
+        var flutterInput = document.querySelector(
           'flt-text-editing-host input.flt-text-editing, flt-text-editing-host textarea.flt-text-editing'
         );
-      }
+        if (!flutterInput) return;
 
-      function reforcarFocoNoGesto() {
-        var inputAtual = obterInputFlutter();
-        if (!inputAtual || inputAtual.readOnly || inputAtual.disabled) return;
-        if (inputAtual.getAttribute('inputmode') === 'none') return;
-
-        var campoRecemAtivado = inputAtual !== inputAntesDoToque;
-        var toqueCampoRecente = toqueCampoTs > 0 && (Date.now() - toqueCampoTs) < 250;
-        if (!campoRecemAtivado && !toqueCampoRecente) return;
-
-        // Se o mesmo campo já estava ativo e o teclado já está aberto, não
-        // mexe no foco para evitar piscada ou perda da posição do cursor.
-        var alturaVisual = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-        var tecladoJaAberto = (window.innerHeight - alturaVisual) > 120;
-        if (!campoRecemAtivado && tecladoJaAberto) {
-          toqueCampoTs = 0;
-          return;
+        if (bridgeInput && bridgeInput.getBoundingClientRect) {
+          var rect = bridgeInput.getBoundingClientRect();
+          if (rect.width > 0 && rect.height > 0) {
+            flutterInput.style.width = rect.width + 'px';
+            flutterInput.style.height = rect.height + 'px';
+            flutterInput.style.transform =
+              'translate(' + Math.round(rect.left) + 'px, ' + Math.round(rect.top) + 'px)';
+          }
         }
 
-        // Consome o sinal para que o `click` seguinte do mesmo toque não repita
-        // a transição de foco após o `touchend`.
-        toqueCampoTs = 0;
-        inputAntesDoToque = inputAtual;
-
-        try {
-          if (ehIOS && document.activeElement === inputAtual) {
-            // No WebKit, `.focus()` no elemento que já é `activeElement` é
-            // no-op e não levanta o teclado. Mover o foco brevemente para
-            // `<flutter-view>` (que pertence à mesma view e tem tabindex) faz o
-            // `handleBlur` do Flutter devolver o foco ao input sem fechar a
-            // conexão de texto, agora de forma síncrona dentro do `touchend`.
-            var flutterView = inputAtual.closest('flutter-view');
-            if (flutterView) {
-              flutterView.focus({ preventScroll: true });
-            }
-          }
-          if (document.activeElement !== inputAtual) {
-            inputAtual.focus({ preventScroll: true });
-          }
-        } catch (_) {}
-      }
-
-      document.addEventListener('touchstart', function () {
-        inputAntesDoToque = obterInputFlutter();
-        toqueCampoTs = 0;
-      }, { passive: true, capture: true });
-
-      document.addEventListener('touchend', reforcarFocoNoGesto, { passive: true });
-      document.addEventListener('click', reforcarFocoNoGesto, { passive: true });
-    })();
+        // Como o IOSTextEditingStrategy inicialmente foca o flutterInput ainda
+        // em (-9999, -9999), fazemos a transição de foco novamente agora que o
+        // flutterInput já está na tela e dentro do `click` síncrono.
+        // Como bridgeInput está dentro de <flutter-view>, focar bridgeInput
+        // aciona o handleBlur do Flutter sem fechar a conexão e devolve o foco
+        // ao flutterInput.
+        if (bridgeInput && document.activeElement === flutterInput) {
+          bridgeInput.focus({ preventScroll: true });
+        }
+        if (document.activeElement !== flutterInput) {
+          flutterInput.focus({ preventScroll: true });
+        }
+      } catch (_) {}
+    };
 
     // Uma entrada extra no histórico dá ao PWA do iOS algo para onde "voltar",
     // evitando que o primeiro swipe-back descarregue a página.
