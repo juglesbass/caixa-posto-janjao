@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_texto.dart';
 import '../utils/currency_formatter.dart';
+import '../utils/web_teclado.dart';
 
 /// O campo do valor da venda, com o botão Lançar colado nele.
 ///
@@ -155,6 +157,8 @@ class CampoValorVenda extends StatelessWidget {
           borderSide: const BorderSide(color: AppColors.accentLight, width: 2),
         ),
       ),
+      onTap: kIsWeb ? garantirTecladoNoPrimeiroToqueWeb : null,
+      onTapAlwaysCalled: kIsWeb,
       onChanged: onChanged,
       onSubmitted: enviando ? null : (_) => onLancar(),
     );
@@ -198,6 +202,8 @@ class CampoDescricao extends StatelessWidget {
           borderSide: BorderSide(color: borderColor),
         ),
       ),
+      onTap: kIsWeb ? garantirTecladoNoPrimeiroToqueWeb : null,
+      onTapAlwaysCalled: kIsWeb,
       onSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
     );
   }

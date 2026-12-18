@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../utils/currency_formatter.dart';
+import '../utils/web_teclado.dart';
 
 class TrocoCalculator extends StatelessWidget {
   final double valorVenda;
@@ -65,6 +67,8 @@ class TrocoCalculator extends StatelessWidget {
                 ),
               ),
               style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: textPri),
+              onTap: kIsWeb ? garantirTecladoNoPrimeiroToqueWeb : null,
+              onTapAlwaysCalled: kIsWeb,
               onChanged: onChanged,
             ),
           ),
